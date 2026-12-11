@@ -7012,6 +7012,8 @@ static void wlan_hdd_add_hostapd_conf_vsie(struct hdd_adapter *adapter,
 	}
 }
 
+#define HDD_ELEMID_RSNXE 244
+
 /**
  * wlan_hdd_add_extra_ie() - add extra ies in beacon
  * @adapter: Pointer to hostapd adapter
@@ -7266,6 +7268,14 @@ int wlan_hdd_cfg80211_update_apies(struct hdd_adapter *adapter)
 	wlan_hdd_add_extra_ie(adapter, genie, &total_ielen,
 			      WLAN_EID_INTERWORKING);
 
+	/*
+	 * hostapd puts the RSNXE (SAE H2E) into the beacon tail and into
+	 * EAPOL-Key msg 3/4, stations drop the 4-way handshake when the
+	 * beacons and probe responses do not carry it as well
+	 */
+	wlan_hdd_add_extra_ie(adapter, genie, &total_ielen,
+			      HDD_ELEMID_RSNXE);
+
 #ifdef FEATURE_WLAN_WAPI
 	if (QDF_SAP_MODE == adapter->device_mode) {
 		wlan_hdd_add_extra_ie(adapter, genie, &total_ielen,
@@ -7321,6 +7331,10 @@ int wlan_hdd_cfg80211_update_apies(struct hdd_adapter *adapter)
 
 	wlan_hdd_add_sap_obss_scan_ie(adapter, proberesp_ies,
 				     &proberesp_ies_len);
+
+	/* The probe response template is built from these IEs only */
+	wlan_hdd_add_extra_ie(adapter, proberesp_ies, &proberesp_ies_len,
+			      HDD_ELEMID_RSNXE);
 
 	if (test_bit(SOFTAP_BSS_STARTED, &adapter->event_flags)) {
 		updateIE.ieBufferlength = proberesp_ies_len;
